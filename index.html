@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>Camera By InwO - WHIP Sender</title>
+<style>
+    * {
+        box-sizing: border-box;
+    }
+    body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #050505;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #f5f5f5;
+    }
+    .card {
+        background: #111;
+        padding: 20px 24px;
+        border-radius: 16px;
+        width: min(900px, 100% - 32px);
+        box-shadow: 0 18px 45px rgba(0,0,0,0.6);
+        border: 1px solid #333;
+    }
+    h2 {
+        margin: 0 0 4px;
+        font-size: 20px;
+    }
+    .subtitle {
+        font-size: 12px;
+        color: #aaa;
+        margin-bottom: 16px;
+    }
+    .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+    .col {
+        flex: 1 1 260px;
+        min-width: 0;
+    }
+    label {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 4px;
+        color: #ccc;
+    }
+    input, select {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid #444;
+        background: #181818;
+        color: #f5f5f5;
+        font-size: 13px;
+        outline: none;
+    }
+    input:focus, select:focus {
+        border-color: #38bdf8;
+    }
+    .btn-bar {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    button {
+        appearance: none;
+        border: none;
+        border-radius: 999px;
+        padding: 8px 18px;
+        font-size: 13px;
+        cursor: pointer;
+        font-weight: 500;
+        background: linear-gradient(135deg, #22c55e, #16a34a);
+        color: #fff;
+        box-shadow: 0 8px 20px rgba(34,197,94,0.35);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+    }
+    button.secondary {
+        background: #27272a;
+        box-shadow: none;
+    }
+    button:disabled {
+        opacity: 0.6;
+        cursor: default;
+        box-shadow: none;
+    }
+
+    .status {
+        font-size: 12px;
+        color: #a3a3a3;
+    }
+    .status span.ok {
+        color: #4ade80;
+    }
+    .status span.err {
+        color: #f87171;
+    }
+
+    #configPanel.hidden {
+        display: none;
+    }
+
+    .preview-wrapper {
+        position: relative;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #333;
+        background: #000;
+        margin-top: 12px;
+    }
+
+    /* วิดีโอ 16:9 เต็มความกว้าง */
+    #prev {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        background: #000;
+        display: block;
+    }
+
+    .badge {
+        position: absolute;
+        left: 10px;
+        top: 10px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 10px;
+        background: rgba(15,23,42,0.75);
+        backdrop-filter: blur(6px);
+        color: #e5e7eb;
+        border: 1px solid rgba(148,163,184,0.5);
+    }
+
+    .corner-indicator {
+        position: absolute;
+        right: 6px;
+        bottom: 4px;
+        font-size: 10px;
+        color: #9ca3af;
+        background: rgba(0,0,0,0.5);
+        padding: 2px 6px;
+        border-radius: 999px;
+    }
+
+    @media (max-width: 640px) {
+        .card {
+            padding: 16px;
+        }
+    }
+</style>
+</head>
+<body>
+<div class="card">
+    <h2>Camera By InwO</h2>
+    
+
+    <!-- แผงตั้งค่า (จะถูกซ่อนเมื่อเริ่มส่งภาพ) -->
+    <div id="configPanel">
+        <div class="row">
+            <div class="col">
+                <label for="whipUrl">WHIP URL</label>
+                <input id="whipUrl"
+                       value="http://192.168.1.116:8889/cam01/whip"
+                       autocomplete="off">
+            </div>
+            <div class="col">
+                <label for="cameraSelect">เลือกกล้อง (ถ้ามีหลายตัว)</label>
+                <select id="cameraSelect">
+                    <option value="">เลือกกล้องอัตโนมัติ</option>
+                </select>
+            </div>
+        </div>
+        <div class="row" style="margin-top:10px">
+            <div class="col">
+                <label>ความละเอียดที่ขอจากกล้อง</label>
+                <div class="status">
+                    1280 × 720, 16:9 · max bitrate ตั้งไว้ ~1500 kbps
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="btn-bar">
+        <button id="toggleBtn" onclick="toggleSend()">
+            ▶ Start Sending
+        </button>
+        <button class="secondary" onclick="reloadPage()">
+            รีเซ็ตหน้า
+        </button>
+        <div class="status" id="statusText">
+            ยังไม่เริ่มส่งภาพ
+        </div>
+    </div>
+
+    <div class="preview-wrapper">
+        <span class="badge" id="badgeText">Preview (Local)</span>
+        <video id="prev" autoplay muted playsinline></video>
+        <div class="corner-indicator">16:9</div>
+    </div>
+</div>
+
+<script>
+let pc = null;
+let currentStream = null;
+let isSending = false;
+
+// กำหนด bitrate เป้าหมาย ~1500 kbps
+const TARGET_VIDEO_BITRATE = 1_500_000; // หน่วย: bits per second
+
+async function ensureDevicesListed() {
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === "videoinput");
+
+        const select = document.getElementById("cameraSelect");
+        while (select.options.length > 1) {
+            select.remove(1);
+        }
+
+        videoDevices.forEach((dev, index) => {
+            const opt = document.createElement("option");
+            opt.value = dev.deviceId;
+            opt.textContent = dev.label || `Camera ${index + 1}`;
+            select.appendChild(opt);
+        });
+    } catch (e) {
+        console.warn("enumerateDevices error:", e);
+    }
+}
+
+function updateStatus(text, type = "") {
+    const el = document.getElementById("statusText");
+    if (type === "ok") {
+        el.innerHTML = `<span class="ok">●</span> ${text}`;
+    } else if (type === "err") {
+        el.innerHTML = `<span class="err">●</span> ${text}`;
+    } else {
+        el.textContent = text;
+    }
+}
+
+function reloadPage() {
+    window.location.reload();
+}
+
+async function toggleSend() {
+    if (!isSending) {
+        await startSend();
+    } else {
+        stopSend();
+    }
+}
+
+async function startSend() {
+    const btn = document.getElementById("toggleBtn");
+    btn.disabled = true;
+
+    try {
+        const url = document.getElementById("whipUrl").value.trim();
+        if (!url) {
+            updateStatus("กรุณากรอก WHIP URL ก่อน", "err");
+            btn.disabled = false;
+            return;
+        }
+
+        const camSelect = document.getElementById("cameraSelect");
+        const deviceId = camSelect.value || undefined;
+
+        const constraints = {
+            video: {
+                width:  { ideal: 1280 },
+                height: { ideal: 720 },
+                aspectRatio: { ideal: 16 / 9 },
+                frameRate: { ideal: 30, max: 30 },
+                ...(deviceId ? { deviceId: { exact: deviceId } } : {})
+            },
+            audio: false
+        };
+
+        // ขอ stream จากกล้อง
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        currentStream = stream;
+
+        // แสดง preview
+        const preview = document.getElementById("prev");
+        preview.srcObject = stream;
+
+        // อัปเดตรายชื่อกล้อง (หลังมี permission แล้ว)
+        await ensureDevicesListed();
+
+        // สร้าง PeerConnection
+        pc = new RTCPeerConnection();
+
+        // ส่งทุก track เข้า PeerConnection
+        stream.getTracks().forEach(t => pc.addTrack(t, stream));
+
+        // ตั้งค่า maxBitrate ให้ video sender ≈ 1500 kbps (ถ้า browser รองรับ)
+        const senders = pc.getSenders().filter(s => s.track && s.track.kind === "video");
+        for (const sender of senders) {
+            const params = sender.getParameters();
+            if (!params.encodings || params.encodings.length === 0) {
+                params.encodings = [{}];
+            }
+            // ค่าเป็น bits per second
+            params.encodings[0].maxBitrate = TARGET_VIDEO_BITRATE;
+            try {
+                await sender.setParameters(params);
+            } catch (e) {
+                console.warn("setParameters ไม่รองรับใน browser นี้:", e);
+            }
+        }
+
+        updateStatus("กำลังสร้าง Offer และส่งไปยัง WHIP server ...");
+
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+
+        const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/sdp" },
+            body: offer.sdp
+        });
+
+        if (!res.ok) {
+            const msg = await res.text();
+            console.error("WHIP error:", res.status, msg);
+            updateStatus(`ส่งไม่สำเร็จ: ${res.status}`, "err");
+            btn.disabled = false;
+            return;
+        }
+
+        const answer = await res.text();
+        await pc.setRemoteDescription({ type: "answer", sdp: answer });
+
+        isSending = true;
+        document.getElementById("configPanel").classList.add("hidden");
+        btn.textContent = "⚙ Change Settings";
+        btn.disabled = false;
+        updateStatus("กำลังส่งภาพอยู่ ✓", "ok");
+        document.getElementById("badgeText").textContent = "Preview (Streaming...)";
+    } catch (err) {
+        console.error(err);
+        updateStatus("เกิดข้อผิดพลาด: " + err.message, "err");
+        btn.disabled = false;
+    }
+}
+
+function stopSend() {
+    const btn = document.getElementById("toggleBtn");
+
+    if (pc) {
+        try { pc.close(); } catch {}
+        pc = null;
+    }
+
+    if (currentStream) {
+        currentStream.getTracks().forEach(t => t.stop());
+        currentStream = null;
+    }
+
+    const preview = document.getElementById("prev");
+    preview.srcObject = null;
+
+    isSending = false;
+    document.getElementById("configPanel").classList.remove("hidden");
+    btn.textContent = "▶ Start Sending";
+    updateStatus("หยุดส่งภาพแล้ว • กลับมาแก้ค่าได้", "ok");
+    document.getElementById("badgeText").textContent = "Preview (Local)";
+}
+</script>
+</body>
+</html>
